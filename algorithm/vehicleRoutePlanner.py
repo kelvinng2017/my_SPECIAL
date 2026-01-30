@@ -10,6 +10,7 @@ import tools
 import re
 import semi.e82_equipment as E82
 import alarms
+import json
 
 # Mike: 2021/02/18
 import global_variables
@@ -28,6 +29,101 @@ from global_variables import global_route_mapping
 import math
 import random # Mike: 2021/04/12
 import os
+
+
+# ========== 單車區監控功能 ==========
+class BikeZoneManager:
+    """單車區管理器 - 負責讀取配置和檢查車輛是否在單車區內"""
+
+    _instance = None
+
+    @staticmethod
+    def getInstance():
+        if BikeZoneManager._instance is None:
+            BikeZoneManager._instance = BikeZoneManager()
+        return BikeZoneManager._instance
+
+    def __init__(self):
+        self.bike_zones = []
+        self.monitoring_settings = {
+            'check_interval_ms': 500,
+            'alert_on_enter': True,
+            'alert_on_exit': True,
+            'log_enabled': True
+        }
+        self.config_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'param',
+            'bike_zone_config.json'
+        )
+        self.load_config()
+
+    def load_config(self):
+        """載入單車區配置"""
+        try:
+            if os.path.exists(self.config_path):
+                with open(self.config_path, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                    self.bike_zones = config.get('bike_zones', [])
+                    self.monitoring_settings = config.get('monitoring_settings', self.monitoring_settings)
+                return True
+        except Exception as e:
+            print('載入單車區配置失敗: {}'.format(e))
+        return False
+
+    def reload_config(self):
+        """重新載入配置"""
+        return self.load_config()
+
+    def get_enabled_zones(self):
+        """取得所有啟用的單車區"""
+        return [zone for zone in self.bike_zones if zone.get('enabled', False)]
+
+    def is_position_in_zone(self, x, y, zone):
+        """檢查座標是否在指定單車區內"""
+        boundary = zone.get('boundary', {})
+        min_x = boundary.get('min_x', 0)
+        max_x = boundary.get('max_x', 0)
+        min_y = boundary.get('min_y', 0)
+        max_y = boundary.get('max_y', 0)
+        return min_x <= x <= max_x and min_y <= y <= max_y
+
+    def is_node_in_zone(self, node_id, zone):
+        """檢查節點是否在單車區內"""
+        # 先檢查節點是否在 zone 的 nodes 列表中
+        zone_nodes = zone.get('nodes', [])
+        if node_id in zone_nodes:
+            return True
+
+        # 再檢查節點座標是否在邊界內
+        node_info = PoseTable.mapping.get(node_id, {})
+        if node_info:
+            x = node_info.get('x', 0)
+            y = node_info.get('y', 0)
+            return self.is_position_in_zone(x, y, zone)
+        return False
+
+    def get_current_bike_zone(self, x, y, node_id=None):
+        """取得當前位置所在的單車區"""
+        for zone in self.get_enabled_zones():
+            if node_id and self.is_node_in_zone(node_id, zone):
+                return zone
+            if self.is_position_in_zone(x, y, zone):
+                return zone
+        return None
+
+    def check_path_bike_zones(self, path):
+        """檢查路徑經過哪些單車區，回傳 [(node_id, zone), ...]"""
+        result = []
+        for node_id in path:
+            node_info = PoseTable.mapping.get(node_id, {})
+            x = node_info.get('x', 0)
+            y = node_info.get('y', 0)
+            zone = self.get_current_bike_zone(x, y, node_id)
+            if zone:
+                result.append((node_id, zone))
+        return result
+# ========== 單車區監控功能結束 ==========
 
 
 def p_angle(p_from, p_to): # Mike: 2021/02/18
@@ -118,10 +214,14 @@ class RoutePlanner(threading.Thread):
         self.segment_end={}
 
         self.thread_stop=False
-        
+
         # VehicleRouteFailed event interval control
         self.last_route_failed_time=0
         self.route_failed_interval=5
+
+        # 單車區監控狀態
+        self.bike_zone_manager = BikeZoneManager.getInstance()
+        self.current_bike_zone = None  # 當前所在的單車區
 
         threading.Thread.__init__(self)
 
