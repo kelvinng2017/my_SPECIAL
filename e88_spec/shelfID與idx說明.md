@@ -1,0 +1,10 @@
+- 假設self.device_id 是 ERACK01
+- 假設column是3,row是4
+- idx=1= -1-1
+- idx=2= -1-2
+- idx=4= -1-3
+- idx=4= -1-4
+- idx=5= -2-1
+- idx=6= -2-2
+- idx=7= -2-3
+- idx=8= -2-4

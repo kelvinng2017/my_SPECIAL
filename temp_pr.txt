@@ -1,0 +1,13 @@
+8.31.13 by claude Date:20250829
+add:
+1. add start.sh startup script configuration
+   - start.sh - shell script for starting TSC system with different configurations
+   - FT mode: basic controller startup with API v3_K25
+   - FT + CP mode: enhanced startup with KHCP Mirle MCS integration (-e88_eq mirle -erack KHCP)
+2. add Python package installation documentation
+   - docs/如何安裝缺失的python套件.md - documentation for installing missing Python packages
+mod:
+1. update .gitignore configuration
+   - remove start.sh from gitignore to track startup script in repository
+   - maintain exclusion of log files, param files, and dijkstra_map.txt/pose_table.txt
+fix:

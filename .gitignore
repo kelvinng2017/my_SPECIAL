@@ -1,0 +1,11 @@
+*.pyc
+log/*
+param/*
+dijkstra_map.txt
+pose_table.txt
+picture/*
+simulator/log/*
+edge_table.txt
+.claude
+.serena
+

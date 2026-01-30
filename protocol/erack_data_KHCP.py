@@ -1,0 +1,1 @@
+erack_data=['index', 'lotID', 'stage', 'machine', 'desc', 'booked','installed_time', 'status_no','status_name','schedule_no','background_color']

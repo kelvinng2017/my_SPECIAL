@@ -1,0 +1,16 @@
+
+- 在ERACK21-1-1(index 0)觸發20002 alarm
+```
+{'status': 'down', 'errorCode': '', 'area_id': '', 'checked': 1, 'idx': 0, 'alarm': '', 'direction': '', 'rack_row': 1, 'rack_col': 1, 'create_time': 0, 'lot': {'buzzer': '', 'product': '', 'lotID': '', 'cust': '', 'waferlot': '', 'schedule_no': '', 'recipe': '', 'booked_for': '', 'qty': '', 'alarm': '', 'turnratio': 0, 'device': '', 'background_color': '#FF0000', 'desc': 'rfid read error,rfid 讀取失敗', 'holdreas': '', 'booked': 0, 'potd': '', 'partID': '', 'status_name': 'alarm', 'holdcode': '', 'lottype': '', 'lpt': '', 'machine': '', 'state': '', 'eotd': '', 'automotive': '', 'queue_time': '', 'stage': '', 'installed_time': '', 'status_no': 5}, 'direction_target': '', 'transfering': False, 'box_color': '', 'carrierID': ''}, {'status': 'up', 'errorCode': '', 'area_id': '', 'checked': 1, 'idx': 1, 'alarm': '', 'direction': '', 'rack_row': 1, 'rack_col': 2, 'create_time': 0, 'lot': {'buzzer': '', 'product': '', 'lotID': '', 'cust': '', 'waferlot': '', 'schedule_no': '', 'recipe': '', 'booked_for': '', 'qty': '', 'alarm': '', 'turnratio': 0, 'device': '', 'background_color': '#90EE90', 'desc': 'Waiting FOUP Move In,請放FOUP', 'holdreas': '', 'booked': 0, 'potd': '', 'partID': '', 'status_name': 'Idle', 'holdcode': '', 'lottype': '', 'lpt': '', 'machine': '', 'state': '', 'eotd': '', 'automotive': '', 'queue_time': '', 'stage': '', 'installed_time': '', 'status_no': 0}, 'direction_target': '', 'transfering': False, 'box_color': '', 'carrierID': ''}
+
+```
+
+
+
+- 在ERACK21-2-1(index 1)觸發20002 alarm
+```
+{'status': 'down', 'errorCode': '', 'area_id': '', 'checked': 1, 'idx': 0, 'alarm': '', 'direction': '', 'rack_row': 1, 'rack_col': 1, 'create_time': 0, 'lot': {'buzzer': '', 'product': '', 'lotID': '', 'cust': '', 'waferlot': '', 'schedule_no': '', 'recipe': '', 'booked_for': '', 'qty': '', 'alarm': '', 'turnratio': 0, 'device': '', 'background_color': '#FF0000', 'desc': '', 'holdreas': '', 'booked': 0, 'potd': '', 'partID': '', 'status_name': 'alarm', 'holdcode': '', 'lottype': '', 'lpt': '', 'machine': '', 'state': '', 'eotd': '', 'automotive': '', 'queue_time': '', 'stage': '', 'installed_time': '', 'status_no': 5}, 'direction_target': '', 'transfering': False, 'box_color': '', 'carrierID': ''}, {'status': 'down', 'errorCode': '', 'area_id': '', 'checked': 1, 'idx': 1, 'alarm': '', 'direction': '', 'rack_row': 1, 'rack_col': 2, 'create_time': 0, 'lot': {'buzzer': '', 'product': '', 'lotID': '', 'cust': '', 'waferlot': '', 'schedule_no': '', 'recipe': '', 'booked_for': '', 'qty': '', 'alarm': '', 'turnratio': 0, 'device': '', 'background_color': '#FF0000', 'desc': 'rfid read error,rfid 讀取失敗', 'holdreas': '', 'booked': 0, 'potd': '', 'partID': '', 'status_name': 'alarm', 'holdcode': '', 'lottype': '', 'lpt': '', 'machine': '', 'state': '', 'eotd': '', 'automotive': '', 'queue_time': '', 'stage': '', 'installed_time': '', 'status_no': 5}, 'direction_target': '', 'transfering': False, 'box_color': '', 'carrierID': ''}
+```
+
+- 為什麼 ERACK21-1-1index 0 的desc資訊會消失
+- 以上資料是KHCPMirleMCSErackAapter.py 的mCarriers 產生的

@@ -1,0 +1,18 @@
+8.31.12 by claude Date:20250904055806
+add:
+mod:
+1. enhance VehicleRouteFailed event reporting with interval control mechanism
+   - algorithm/vehicleRoutePlanner.py - add interval control variables to RoutePlanner class initialization for VehicleRouteFailed event timing management
+   - algorithm/vehicleRoutePlanner.py - implement last_route_failed_time tracking variable to record timestamp of last VehicleRouteFailed event trigger
+   - algorithm/vehicleRoutePlanner.py - add route_failed_interval configuration variable set to 5 seconds for controlling event frequency
+   - algorithm/vehicleRoutePlanner.py - modify VehicleRouteFailed event trigger logic to include time interval checking before sending event
+   - algorithm/vehicleRoutePlanner.py - implement current_time comparison with last_route_failed_time to prevent frequent event triggering during blocking situations
+   - algorithm/vehicleRoutePlanner.py - update event sending mechanism to record current_time as last_route_failed_time after successful event transmission
+   - algorithm/vehicleRoutePlanner.py - enhance E82.report_event call with conditional execution based on 5-second interval threshold
+fix:
+1. correct VehicleRouteFailed event frequency to prevent system overload
+   - algorithm/vehicleRoutePlanner.py - fix VehicleRouteFailed event triggering from every second to 5-second intervals during route blocking scenarios
+   - algorithm/vehicleRoutePlanner.py - fix event flooding issue that occurred when vehicles encountered persistent route blocking conditions
+   - algorithm/vehicleRoutePlanner.py - fix excessive E82 event reporting that could impact system performance during traffic congestion
+   - algorithm/vehicleRoutePlanner.py - fix interval control implementation to maintain original functionality while reducing event frequency
+   - algorithm/vehicleRoutePlanner.py - fix time-based throttling mechanism to ensure events are still reported but at controlled intervals

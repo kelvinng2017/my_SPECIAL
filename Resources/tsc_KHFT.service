@@ -1,0 +1,13 @@
+[Unit]
+Description=TSC
+After=network.target
+
+[Service]
+ExecStart=/bin/sh /home/mcsadmin/tsc_8.31.12_FT/start.sh
+Restart=always
+User=mcsadmin
+Group=root
+WorkingDirectory=/home/mcsadmin/tsc_8.31.12_FT
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+10032=MR with other warning=MR有警報
+10031=MR Stop with host command=Host 把amr停止
+10030=NoAvailableCarrierWarning=命令carrierID
+10029=BaseReplaceJobWarning=讓在走的車子停下來在收命令
