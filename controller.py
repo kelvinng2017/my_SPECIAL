@@ -81,6 +81,13 @@ import logging
 
 import zmq #chocp 2024/8/9
 from web_service_log import action_logger,route_logger
+
+# 單車區監控模組
+import bike_zone_monitor
+from bike_zone_monitor import (
+    get_monitor as get_bike_zone_monitor,
+    get_controller as get_bike_zone_controller
+)
 def generate_routes():
     print('\ngenerate_routes:')
     elaspe_time=int(time.time())
@@ -1079,6 +1086,266 @@ def mount_socketio_func(sio):
             EqMgr.getInstance().trigger(data['portID'], 'manual_port_state_set', data)
 
 
+    # ========== 單車區監控相關事件處理器 ==========
+
+    @sio.on('BikeZoneMonitorStart', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_monitor_start(data):
+        """啟動單車區監控"""
+        try:
+            monitor = get_bike_zone_monitor()
+            monitor.start_monitoring()
+            sio.emit('BikeZoneMessage', {
+                'action': 'start',
+                'status': 'success',
+                'message': '單車區監控已啟動'
+            }, namespace='/{}'.format(global_variables.controller_id))
+            logger.info('單車區監控已啟動')
+        except Exception as e:
+            sio.emit('BikeZoneMessage', {
+                'action': 'start',
+                'status': 'error',
+                'message': str(e)
+            }, namespace='/{}'.format(global_variables.controller_id))
+            logger.error('啟動單車區監控失敗: {}'.format(e))
+
+    @sio.on('BikeZoneMonitorStop', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_monitor_stop(data):
+        """停止單車區監控"""
+        try:
+            monitor = get_bike_zone_monitor()
+            monitor.stop_monitoring()
+            sio.emit('BikeZoneMessage', {
+                'action': 'stop',
+                'status': 'success',
+                'message': '單車區監控已停止'
+            }, namespace='/{}'.format(global_variables.controller_id))
+            logger.info('單車區監控已停止')
+        except Exception as e:
+            sio.emit('BikeZoneMessage', {
+                'action': 'stop',
+                'status': 'error',
+                'message': str(e)
+            }, namespace='/{}'.format(global_variables.controller_id))
+
+    @sio.on('BikeZoneRegisterVehicle', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_register_vehicle(data):
+        """註冊車輛進行單車區監控"""
+        vehicle_id = data.get('vehicleID')
+        if not vehicle_id:
+            sio.emit('BikeZoneMessage', {
+                'action': 'register',
+                'status': 'error',
+                'message': '缺少 vehicleID 參數'
+            }, namespace='/{}'.format(global_variables.controller_id))
+            return
+
+        try:
+            monitor = get_bike_zone_monitor()
+            monitor.register_vehicle(vehicle_id)
+            sio.emit('BikeZoneMessage', {
+                'action': 'register',
+                'status': 'success',
+                'vehicleID': vehicle_id,
+                'message': '車輛 {} 已註冊單車區監控'.format(vehicle_id)
+            }, namespace='/{}'.format(global_variables.controller_id))
+        except Exception as e:
+            sio.emit('BikeZoneMessage', {
+                'action': 'register',
+                'status': 'error',
+                'vehicleID': vehicle_id,
+                'message': str(e)
+            }, namespace='/{}'.format(global_variables.controller_id))
+
+    @sio.on('BikeZoneUnregisterVehicle', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_unregister_vehicle(data):
+        """取消註冊車輛的單車區監控"""
+        vehicle_id = data.get('vehicleID')
+        if vehicle_id:
+            monitor = get_bike_zone_monitor()
+            monitor.unregister_vehicle(vehicle_id)
+            sio.emit('BikeZoneMessage', {
+                'action': 'unregister',
+                'status': 'success',
+                'vehicleID': vehicle_id,
+                'message': '車輛 {} 已取消單車區監控'.format(vehicle_id)
+            }, namespace='/{}'.format(global_variables.controller_id))
+
+    @sio.on('BikeZoneMoveRoute', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_move_route(data):
+        """
+        單車區路徑移動命令
+        data: {
+            'vehicleID': 車輛ID,
+            'source': 起點 (可選，預設為車輛當前位置),
+            'dest': 終點,
+            'begin': 'yes'/'no' (可選),
+            'end': 'yes'/'no' (可選)
+        }
+        """
+        vehicle_id = data.get('vehicleID')
+        destination = data.get('dest')
+
+        if not vehicle_id or not destination:
+            sio.emit('BikeZoneMessage', {
+                'action': 'move',
+                'status': 'error',
+                'message': '缺少必要參數 (vehicleID, dest)'
+            }, namespace='/{}'.format(global_variables.controller_id))
+            return
+
+        h_vehicle = Vehicle.h.vehicles.get(vehicle_id) if Vehicle.h else None
+        if not h_vehicle:
+            sio.emit('BikeZoneMessage', {
+                'action': 'move',
+                'status': 'error',
+                'vehicleID': vehicle_id,
+                'message': '找不到車輛 {}'.format(vehicle_id)
+            }, namespace='/{}'.format(global_variables.controller_id))
+            return
+
+        # 檢查車輛狀態
+        if h_vehicle.AgvSubState != 'Manual':
+            sio.emit('BikeZoneMessage', {
+                'action': 'move',
+                'status': 'error',
+                'vehicleID': vehicle_id,
+                'message': '車輛不在 Manual 狀態'
+            }, namespace='/{}'.format(global_variables.controller_id))
+            return
+
+        try:
+            controller = get_bike_zone_controller()
+            source = data.get('source') or h_vehicle.adapter.last_point
+            dest = tools.find_point(destination)
+
+            flags_begin = 1 if data.get('begin', 'yes') == 'yes' else 0
+            flags_end = 1 if data.get('end', 'yes') == 'yes' else 0
+
+            # 規劃路徑
+            cost, path = controller.plan_route(source, dest)
+
+            if cost < 0:
+                sio.emit('BikeZoneMessage', {
+                    'action': 'move',
+                    'status': 'error',
+                    'vehicleID': vehicle_id,
+                    'message': '無法規劃從 {} 到 {} 的路徑'.format(source, dest)
+                }, namespace='/{}'.format(global_variables.controller_id))
+                return
+
+            # 檢查路徑經過的單車區
+            bike_zones_in_path = controller.check_route_bike_zones(path)
+            zone_names = list(set([z.get('zone_name', '') for _, z in bike_zones_in_path]))
+
+            # 執行移動
+            success = controller.move_vehicle(vehicle_id, path, flags_begin, flags_end)
+
+            if success:
+                sio.emit('BikeZoneMessage', {
+                    'action': 'move',
+                    'status': 'success',
+                    'vehicleID': vehicle_id,
+                    'source': source,
+                    'dest': dest,
+                    'path': path,
+                    'cost': cost,
+                    'bikeZonesInPath': zone_names,
+                    'message': '移動命令已發送' + (', 路徑經過單車區: {}'.format(', '.join(zone_names)) if zone_names else '')
+                }, namespace='/{}'.format(global_variables.controller_id))
+                logger.info('BikeZoneMoveRoute: {} -> {}, 路徑長度: {}'.format(source, dest, len(path)))
+            else:
+                sio.emit('BikeZoneMessage', {
+                    'action': 'move',
+                    'status': 'error',
+                    'vehicleID': vehicle_id,
+                    'message': '發送移動命令失敗'
+                }, namespace='/{}'.format(global_variables.controller_id))
+
+        except Exception as e:
+            sio.emit('BikeZoneMessage', {
+                'action': 'move',
+                'status': 'error',
+                'vehicleID': vehicle_id,
+                'message': str(e)
+            }, namespace='/{}'.format(global_variables.controller_id))
+            logger.error('BikeZoneMoveRoute 失敗: {}'.format(e))
+
+    @sio.on('BikeZoneCheckVehicle', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_check_vehicle(data):
+        """檢查車輛是否在單車區內"""
+        vehicle_id = data.get('vehicleID')
+        if not vehicle_id:
+            sio.emit('BikeZoneMessage', {
+                'action': 'check',
+                'status': 'error',
+                'message': '缺少 vehicleID 參數'
+            }, namespace='/{}'.format(global_variables.controller_id))
+            return
+
+        try:
+            monitor = get_bike_zone_monitor()
+            zone = monitor.is_vehicle_in_bike_zone(vehicle_id)
+
+            sio.emit('BikeZoneMessage', {
+                'action': 'check',
+                'status': 'success',
+                'vehicleID': vehicle_id,
+                'inBikeZone': zone is not None,
+                'zoneInfo': {
+                    'zone_id': zone.get('zone_id'),
+                    'zone_name': zone.get('zone_name'),
+                    'speed_limit': zone.get('speed_limit')
+                } if zone else None,
+                'message': '車輛在單車區 {}'.format(zone.get('zone_name')) if zone else '車輛不在單車區內'
+            }, namespace='/{}'.format(global_variables.controller_id))
+        except Exception as e:
+            sio.emit('BikeZoneMessage', {
+                'action': 'check',
+                'status': 'error',
+                'vehicleID': vehicle_id,
+                'message': str(e)
+            }, namespace='/{}'.format(global_variables.controller_id))
+
+    @sio.on('BikeZoneGetConfig', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_get_config(data):
+        """取得單車區配置"""
+        try:
+            monitor = get_bike_zone_monitor()
+            config = monitor.config
+
+            sio.emit('BikeZoneMessage', {
+                'action': 'getConfig',
+                'status': 'success',
+                'bikeZones': config.bike_zones,
+                'monitoringSettings': config.monitoring_settings
+            }, namespace='/{}'.format(global_variables.controller_id))
+        except Exception as e:
+            sio.emit('BikeZoneMessage', {
+                'action': 'getConfig',
+                'status': 'error',
+                'message': str(e)
+            }, namespace='/{}'.format(global_variables.controller_id))
+
+    @sio.on('BikeZoneReloadConfig', namespace='/{}'.format(global_variables.controller_id))
+    def bike_zone_reload_config(data):
+        """重新載入單車區配置"""
+        try:
+            monitor = get_bike_zone_monitor()
+            success = monitor.config.reload_config()
+
+            sio.emit('BikeZoneMessage', {
+                'action': 'reloadConfig',
+                'status': 'success' if success else 'error',
+                'message': '配置已重新載入' if success else '配置載入失敗'
+            }, namespace='/{}'.format(global_variables.controller_id))
+        except Exception as e:
+            sio.emit('BikeZoneMessage', {
+                'action': 'reloadConfig',
+                'status': 'error',
+                'message': str(e)
+            }, namespace='/{}'.format(global_variables.controller_id))
+
+    # ========== 單車區監控事件處理器結束 ==========
 
     @sio.on('connect', namespace='/{}'.format(global_variables.controller_id))
     def on_connect():
@@ -1397,6 +1664,46 @@ if __name__=='__main__':
 
     global_variables.tsc=TSC(E82_Host.getInstance(), E88_Host.getInstance(), E88_STK_Host.getInstance())
     global_variables.tsc.setDaemon(True)
+
+    # 初始化單車區監控器
+    print('Init BikeZoneMonitor......')
+    try:
+        bike_zone_monitor_instance = get_bike_zone_monitor()
+
+        # 設置進入單車區的回調
+        def on_bike_zone_enter(vehicle_id, zone):
+            if SocketIO.connected:
+                output('BikeZoneAlert', {
+                    'event': 'enter',
+                    'vehicleID': vehicle_id,
+                    'zoneID': zone.get('zone_id', ''),
+                    'zoneName': zone.get('zone_name', ''),
+                    'speedLimit': zone.get('speed_limit', 0),
+                    'message': zone.get('warning_message', '')
+                })
+
+        # 設置離開單車區的回調
+        def on_bike_zone_exit(vehicle_id, zone):
+            if SocketIO.connected:
+                output('BikeZoneAlert', {
+                    'event': 'exit',
+                    'vehicleID': vehicle_id,
+                    'zoneID': zone.get('zone_id', ''),
+                    'zoneName': zone.get('zone_name', '')
+                })
+
+        bike_zone_monitor_instance.add_on_enter_callback(on_bike_zone_enter)
+        bike_zone_monitor_instance.add_on_exit_callback(on_bike_zone_exit)
+
+        # 儲存到全域變數方便其他模組存取
+        global_variables.bike_zone_monitor = bike_zone_monitor_instance
+        global_variables.bike_zone_controller = get_bike_zone_controller()
+
+        print('Init BikeZoneMonitor Done!')
+        logger.info('單車區監控器初始化完成')
+    except Exception as e:
+        print('Init BikeZoneMonitor Failed: {}'.format(e))
+        logger.error('單車區監控器初始化失敗: {}'.format(e))
 
     global_variables.bridge_h=None
     

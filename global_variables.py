@@ -367,6 +367,10 @@ output=MessageController.output
 
 release_right_length=2000
 
+# 單車區監控相關全域變數
+bike_zone_monitor = None  # BikeZoneMonitor 實例
+bike_zone_controller = None  # BikeZoneRouteController 實例
+
 
 
 
