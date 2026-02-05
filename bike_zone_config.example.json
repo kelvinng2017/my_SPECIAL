@@ -1,0 +1,52 @@
+{
+    "bike_zones": [
+        {
+            "zone_id": "bike_zone_A",
+            "zone_name": "A區單車道",
+            "enabled": true,
+            "boundary": {
+                "min_x": 45000,
+                "max_x": 55000,
+                "min_y": 23000,
+                "max_y": 25000
+            },
+            "nodes": ["pA04001_LEFT", "pA04001_RIGHT", "pA04005_RIGHT"],
+            "speed_limit": 300,
+            "warning_message": "車輛進入A區單車道，請減速慢行"
+        },
+        {
+            "zone_id": "bike_zone_B",
+            "zone_name": "B區單車道",
+            "enabled": true,
+            "boundary": {
+                "min_x": 59000,
+                "max_x": 72000,
+                "min_y": 23000,
+                "max_y": 25000
+            },
+            "nodes": ["pA04021_LEFT", "pA04021_RIGHT"],
+            "speed_limit": 300,
+            "warning_message": "車輛進入B區單車道，請減速慢行"
+        },
+        {
+            "zone_id": "bike_zone_C",
+            "zone_name": "C區單車道",
+            "enabled": true,
+            "boundary": {
+                "min_x": 76000,
+                "max_x": 80000,
+                "min_y": 33000,
+                "max_y": 40000
+            },
+            "nodes": [],
+            "speed_limit": 250,
+            "warning_message": "車輛進入C區單車道，請減速慢行"
+        }
+    ],
+    "monitoring_settings": {
+        "check_interval_ms": 500,
+        "alert_on_enter": true,
+        "alert_on_exit": true,
+        "log_enabled": true
+    }
+}
